@@ -8,14 +8,19 @@ The overlay needs two separate inputs: **a video stream to show** and, for autom
 flowchart TD
   Detect[Camera, NVR or sensor detects activity] --> Integration[Integration delivers a sensor change or event to HA]
   Integration --> Rules[HA automation filters it and chooses a camera]
-  Rules --> Cooldown[Optional cooldown, priority and pause]
+  Pause[Pause camera overlays switch] -.->|blocks while on| Rules
+  Rules --> Cooldown[Optional cooldown and doorbell priority]
   Cooldown --> Script[Samsung camera script: switch on? TV on?]
+  STV[Samsung Smart TV integration] -.->|TV media_player state| Script
   Script -->|POST /show| Relay[Relay starts the camera encoder]
   Script -->|POST TV:8001, open app if closed| TV[Samsung overlay app]
   TV -->|Checks /pending every second| Relay
-  Camera[Camera or NVR RTSP / RTSPS stream] --> Relay
-  Relay -->|Live video over the LAN| TV
+  Camera[Camera or NVR RTSP / RTSPS stream] -->|RTSP over TCP, pulled by FFmpeg| Relay
+  Relay -->|WebSocket: live MPEG-1 video over the LAN| TV
+  TV -->|TVWindow keeps HDMI input behind the page| HDMI[HDMI box picture and sound]
 ```
+
+See the [README's system architecture](../README.md#system-architecture) for every connection and why it exists.
 
 1. **Something is detected.** The camera, NVR or a separate sensor decides that something happened. Zones and object recognition belong to that system.
 2. **Home Assistant gets a trigger.** Its integration delivers it, for example a binary sensor changing from `off` to `on`, or a doorbell event.

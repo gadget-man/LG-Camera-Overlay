@@ -22,11 +22,18 @@ Shows a live camera as a small picture-in-picture over an HDMI source, such as a
 Samsung does not let third-party apps float a window over other apps. Instead, the overlay app runs full-screen and uses Samsung's TVWindow API to show an HDMI input **behind** a transparent page, with the camera drawn on top.
 
 ```text
-Camera (RTSP) ──► relay (Pi or other always-on computer) ──WebSocket──► TV app ──► picture-in-picture
-                          ▲                                               │
-Home Assistant ── POST /show ──┘          TV app checks /pending every second ┘
-Home Assistant ── POST TV:8001 "open app" (only does something if the app is closed)
+Camera / NVR ──RTSP over TCP──► Relay + FFmpeg (Pi or other always-on computer, TCP 8766)
+                                  ▲          │             ▲
+           POST /show (camera,    │          │ WebSocket   │ GET /pending
+           label, appearance)     │          │ /live video │ every second
+                                  │          ▼             │
+Home Assistant ───────────────────┘    Samsung TV overlay app
+      │                                ├─ JSMpeg picture-in-picture (top layer)
+      └── POST TV:8001 "open app" ────►└─ TVWindow: HDMI input full-screen behind the page ◄──HDMI── Sky / HDMI box
+          (only if the switch is on and the TV's media_player is on)
 ```
+
+The [README's system architecture](../README.md#system-architecture) has the full diagram, a table explaining every connection, and a step-by-step sequence of one alert.
 
 - **The video never goes through Home Assistant.** The relay pulls the camera's RTSP stream with FFmpeg, converts it to MPEG-1 (the only format the app's in-page player can decode) and streams it to the TV. Home Assistant only sends "show this camera".
 - **The app stays open between alerts.** When the time runs out, the picture disappears and the HDMI input carries on full-screen. Quitting would make the TV fall back to its own default source (the tuner) instead of the HDMI input, and relaunching causes a black flash. The open app checks the relay once a second for the next request.
